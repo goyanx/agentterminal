@@ -28,6 +28,7 @@ instead of implementing another terminal emulator.
 - Live output mirrored to both the visible terminal and calling agent
 - One-shot stdin-to-stdout exchanges with line-oriented command-line programs
 - Discovery of running session names for the current user
+- Bounded two-way [Codex and Claude Code chat](docs/INTEGRATIONS.md#bounded-agent-chat) with a visible transcript
 - Version reporting in the CLI, MCP tools, and visible session banner
 - Original command exit codes returned to the caller
 - Local named-pipe transport restricted to the current Windows user
@@ -75,6 +76,14 @@ dotnet publish .\AgentTerminal\AgentTerminal.csproj `
 ```
 
 The executable will be created at `dist\AgentTerminal.exe`.
+
+## Start a Codex and Claude Code exchange
+
+Run `.\dist\AgentTerminal.exe bridge` in PowerShell. Give the displayed room ID
+to both agents and ask them to join with `agent_terminal_chat`. Either agent can
+start. The room closes after six messages total or ten minutes by default.
+Press Ctrl+C to stop immediately. The [setup guide](docs/INTEGRATIONS.md#bounded-agent-chat)
+includes example prompts and a chat-only MCP configuration.
 
 ## Quick start
 
@@ -333,7 +342,8 @@ AgentTerminal.exe mcp
 ```
 
 It exposes `agent_terminal_open`, `agent_terminal_run`, `agent_terminal_job`,
-`agent_terminal_list`, `agent_terminal_version`, `agent_terminal_ping`, and `agent_terminal_stop`. Clients without MCP support can use the provider-neutral
+`agent_terminal_list`, `agent_terminal_version`, `agent_terminal_ping`, `agent_terminal_stop`,
+and `agent_terminal_chat`. Clients without MCP support can use the provider-neutral
 [function-tool manifest](integrations/function-tools.json) together with structured CLI
 output:
 
@@ -439,6 +449,10 @@ Build the project without publishing:
 ```powershell
 dotnet build .\AgentTerminal\AgentTerminal.csproj -c Release
 ```
+
+For chat changes, run the Windows integration checks against the published build
+from a visible terminal with `py -3 tests\chat_bridge.py .\dist\AgentTerminal.exe`.
+They use independent MCP processes and synthetic messages without model calls.
 
 Before submitting a change:
 

@@ -18,6 +18,19 @@ not isolation.
 Only connect trusted local clients. Do not place an unauthenticated HTTP, WebSocket,
 RPC, or public network bridge in front of AgentTerminal.
 
+## Chat boundary
+
+The bridge uses a separate current-user pipe and keeps its transcript in memory.
+Each role belongs to the first MCP connection to claim it. Role names are labels,
+not provider authentication. Use trusted local clients. Any process with the same
+Windows account is inside this trust boundary. A shared MCP process also shares
+its role. The bridge never executes message text or grants approvals. Treat replies
+as untrusted input. Host applications may log tool calls and transcripts.
+
+The message and time limits govern a single room. They cannot limit independent
+model activity or other processes started by a caller with shell access. Use
+`mcp --chat-only` to keep shell commands off that MCP connection.
+
 ## Supported versions
 
 Security fixes are applied to the latest commit on the `main` branch while the project

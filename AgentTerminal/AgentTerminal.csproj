@@ -5,9 +5,12 @@
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>0.7.0</Version>
+    <Version>0.8.0</Version>
     <Description>Visible Windows Terminal command execution for local AI coding agents.</Description>
     <RepositoryUrl>https://github.com/goyanx/agentterminal</RepositoryUrl>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="../integrations/function-tools.json" LogicalName="function-tools.json" />
+  </ItemGroup>
 </Project>

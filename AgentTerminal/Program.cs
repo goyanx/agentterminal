@@ -44,7 +44,7 @@ internal static class AgentTerminalApp
         if (args.Length == 0 || args[0] is "-h" or "--help" or "help")
         {
             if (JsonOutput)
-                WriteJson(new { ok = true, command = "help", commands = new[] { "new-window", "new-tab", "split-pane", "run", "job", "list", "ping", "stop", "version", "mcp" } });
+                WriteJson(new { ok = true, command = "help", commands = new[] { "new-window", "new-tab", "split-pane", "run", "job", "list", "ping", "stop", "version", "mcp", "bridge" } });
             else
                 PrintHelp();
             return 0;
@@ -57,7 +57,10 @@ internal static class AgentTerminalApp
             "new-tab" or "tab" => await OpenSurfaceAsync(args[1..], SurfaceKind.Tab),
             "split-pane" or "split" => await OpenSurfaceAsync(args[1..], SurfaceKind.Pane),
             "host" => await HostAsync(args[1..]),
-            "mcp" => await McpServer.RunAsync(),
+            "mcp" when args.Length == 1 => await McpServer.RunAsync(),
+            "mcp" when args is [_, "--chat-only"] => await McpServer.RunAsync(chatOnly: true),
+            "mcp" => throw new ArgumentException("Usage: mcp [--chat-only]"),
+            "bridge" => await ChatBridge.HostAsync(args[1..]),
             "run" => await RunCommandAsync(args[1..]),
             "job" => await JobCommandAsync(args[1..]),
             "list" => ListSessions(),
@@ -1082,7 +1085,8 @@ internal static class AgentTerminalApp
 
         Usage:
           agent-terminal --json COMMAND [OPTIONS]
-          agent-terminal mcp
+          agent-terminal mcp [--chat-only]
+          agent-terminal bridge [--turns 2-12] [--seconds 1-900]
           agent-terminal start      [--window WINDOW] [--name NAME] [--cwd PATH] [--title TITLE] [--profile PROFILE] [--maximized]
           agent-terminal new-window [--window WINDOW] [--name NAME] [--cwd PATH] [--title TITLE] [--profile PROFILE] [--maximized]
           agent-terminal new-tab    [--window WINDOW] --name NAME [--cwd PATH] [--title TITLE] [--profile PROFILE]
