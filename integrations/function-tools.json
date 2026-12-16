@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0",
-  "description": "Provider-neutral function tool definitions for AgentTerminal 0.6.x.",
+  "description": "Provider-neutral function tool definitions for AgentTerminal 0.7.x.",
   "tools": [
     {
       "name": "agent_terminal_open",

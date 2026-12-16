@@ -2,6 +2,15 @@
 
 All notable changes to AgentTerminal are documented in this file.
 
+## [0.7.0] - 2026-12-16
+
+### Added
+
+- Session discovery through the CLI and `agent_terminal_list` MCP/function tool.
+- Optional one-shot stdin input for command-line request/reply exchanges.
+- Version reporting through the CLI, `agent_terminal_version`, and the visible session
+  banner and title, using the same assembly version as MCP `serverInfo.version`.
+
 ## [0.6.0] - 2026-09-13
 
 ### Added
