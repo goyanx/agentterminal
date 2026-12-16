@@ -1,6 +1,6 @@
 # Agent integrations
 
-AgentTerminal exposes the same five operations through three provider-neutral surfaces:
+AgentTerminal exposes the same six operations through three provider-neutral surfaces:
 
 1. Human-readable command-line output for interactive use
 2. Structured JSON command-line output for subprocess adapters
@@ -32,6 +32,7 @@ The server supports protocol versions `2024-11-05`, `2025-03-26`, `2025-06-18`, 
 | `agent_terminal_open` | Create a profiled window, tab, or split pane |
 | `agent_terminal_run` | Run through the session profile or an explicit execution mode |
 | `agent_terminal_job` | Inspect or stop a supervised background job |
+| `agent_terminal_list` | Discover running session names for the current user |
 | `agent_terminal_ping` | Check whether a session is reachable |
 | `agent_terminal_stop` | Stop one session |
 
@@ -116,7 +117,9 @@ Place `--json` before the ordinary command:
 
 ```powershell
 AgentTerminal.exe --json ping --name shell
+AgentTerminal.exe --json list
 AgentTerminal.exe --json run --name shell -- dotnet --version
+AgentTerminal.exe --json run --name shell --stdin 'hello' -- some-cli --print
 AgentTerminal.exe --json run --name shell --shell 'git status --short'
 AgentTerminal.exe --json run --name dos --cmd 'dir /b'
 AgentTerminal.exe --json run --name linux --wsl 'uname -a'
@@ -176,6 +179,16 @@ document rather than inferring success from text.
 - `cwd` is always an optional Windows host path.
 - Set `background: true` for commands that may outlive the MCP host's tool-call timeout.
   The call returns immediately with a `jobId` and `status` while output remains visible.
+- Optional `stdin` sends text to the child process and then closes standard input. The
+  text is not echoed into the visible command transcript; the child's stdout and stderr
+  are returned as usual. This supports one-shot command-line request/reply exchanges,
+  not interactive terminal applications or TUI input.
+
+Use `agent_terminal_list` to discover a session name before sending work. The list is
+restricted to named pipes owned by the current Windows user. A command-line program
+that reads stdin can receive a prompt through `stdin` and return its reply through
+stdout. Provider CLI availability, authentication, session semantics, and usage costs
+remain the provider's responsibility.
 
 ### `agent_terminal_job`
 
@@ -192,7 +205,7 @@ structured `ping` calls so an agent can verify a destination before routing work
 
 Hermes Agent supports custom MCP stdio servers. Add an `agentterminal` entry to the
 Hermes `mcp_servers` configuration using the WSL example above, then reload or restart
-Hermes so it discovers the five tools. Hermes prefixes discovered names with the MCP
+Hermes so it discovers the six tools. Hermes prefixes discovered names with the MCP
 server name; consult the Hermes tool list after loading.
 
 Keep command approval enabled. AgentTerminal deliberately delegates authorization to
