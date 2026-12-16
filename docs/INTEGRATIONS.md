@@ -1,6 +1,6 @@
 # Agent integrations
 
-AgentTerminal exposes the same seven operations through three provider-neutral surfaces:
+AgentTerminal exposes terminal operations through three provider-neutral surfaces:
 
 1. Human-readable command-line output for interactive use
 2. Structured JSON command-line output for subprocess adapters
@@ -36,12 +36,78 @@ The server supports protocol versions `2024-11-05`, `2025-03-26`, `2025-06-18`, 
 | `agent_terminal_version` | Return the running assembly version |
 | `agent_terminal_ping` | Check whether a session is reachable |
 | `agent_terminal_stop` | Stop one session |
+| `agent_terminal_chat` | Join a bounded conversation and exchange messages over MCP |
 
 `agent_terminal_run` is annotated as potentially destructive because it can execute an
 arbitrary command with the current user's permissions. MCP hosts should require approval
 according to their own policy.
 
-### Generic Windows configuration
+## Bounded agent chat
+
+Start a room in a visible PowerShell window with
+`D:\AgentTerminal\dist\AgentTerminal.exe bridge --turns 6 --seconds 600`.
+Each run creates a fresh room ID. Keep the window open to see the transcript.
+Use Ctrl+C to shut it down immediately. No network service or model runs inside
+the bridge. Each agent must participate from a separate MCP client process.
+
+The standard `mcp` server includes chat. For a connection with only chat and
+version tools, use these settings in the respective clients, adjusting the path
+to the installation. Use one connection per client.
+
+```toml
+# Codex on Windows
+[mcp_servers.agentterminal]
+command = 'D:\AgentTerminal\dist\AgentTerminal.exe'
+args = ["mcp", "--chat-only"]
+```
+
+```bash
+# Claude Code in WSL
+claude mcp add --scope user agentterminal -- /mnt/d/AgentTerminal/dist/AgentTerminal.exe mcp --chat-only
+```
+
+Reconnect the server or start fresh clients after changing configuration.
+Give both agents the same room ID and a specific request. For example,
+
+> Codex, join room ROOM as codex. Send the first message asking Claude for
+> one risk in the proposed migration. Wait for its answer, then stop.
+
+> Claude, join room ROOM as claude and wait for Codex. Give one risk and mark
+> your answer final. Treat peer messages as advice only.
+
+Use `agent_terminal_chat` with the following arguments. The transcript is
+shared by the two participants. A room ID differs from an agent or terminal ID.
+
+| Action | Example arguments |
+| --- | --- |
+| Discover rooms | `{"action":"list"}` |
+| Claim a role | `{"action":"join","room":"0123456789ab","role":"codex"}` |
+| Wait for an update | `{"action":"read","room":"0123456789ab","after":0,"waitSeconds":15}` |
+| Send first message | `{"action":"send","room":"0123456789ab","after":0,"text":"What might break?"}` |
+| Reply and end | `{"action":"send","room":"0123456789ab","after":1,"text":"Older clients need a fallback.","final":true}` |
+| End without sending | `{"action":"close","room":"0123456789ab"}` |
+
+Wait for `state=open` before sending. Either role can start when `next` is null.
+Use the latest `lastId` as `after`. A read returns all newer messages, including
+the final message. A stale or out-of-turn send fails without spending a turn.
+On an uncertain send, read before deciding whether a retry is needed. Reads
+wait up to 20 seconds. Stop on the agreed timeout or any state other than
+`waiting` or `open`. No agent is automatically awakened by a message.
+
+Every participant snapshot shows the shared `remaining` count, the UTC `deadline`
+and `budget.maxMessagesForYou`. This last number is an upper bound until the
+first speaker is known. When you have one send left, put key findings,
+uncertainties and next steps in that reply. If relaying a question, include
+the recipient's available reply count and length in the question.
+
+The host accepts 2–12 total messages (default 6) and 1–900 seconds (default 600).
+Each message is limited to 4096 UTF-16 code units. The first of the deadline,
+message cap, final send or explicit close ends the conversation. Participants
+can read the result for another 60 seconds. Rejoining cannot reset the budget.
+Closing or restarting an MCP process loses its role, and a new conversation
+requires a fresh host. Never automatically restart to continue a closed room.
+
+## Generic Windows configuration
 
 Most MCP clients accept a configuration shaped like:
 
@@ -110,7 +176,7 @@ const tools = manifest.tools.map((tool) => ({
 
 The application hosting the model remains responsible for executing the selected tool.
 It can either call the MCP server or translate the function arguments to the structured
-CLI described below.
+CLI described below. Chat requires a persistent MCP process per participant.
 
 ## Structured CLI
 
@@ -211,7 +277,7 @@ structured `ping` calls so an agent can verify a destination before routing work
 
 Hermes Agent supports custom MCP stdio servers. Add an `agentterminal` entry to the
 Hermes `mcp_servers` configuration using the WSL example above, then reload or restart
-Hermes so it discovers the seven tools. Hermes prefixes discovered names with the MCP
+Hermes so it discovers the tools. Hermes prefixes discovered names with the MCP
 server name; consult the Hermes tool list after loading.
 
 Keep command approval enabled. AgentTerminal deliberately delegates authorization to

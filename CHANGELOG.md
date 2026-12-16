@@ -2,6 +2,13 @@
 
 All notable changes to AgentTerminal are documented in this file.
 
+## [0.8.0] - 2026-12-16
+
+- Added a local `bridge` host and `agent_terminal_chat` for bounded exchanges between
+  Codex and Claude Code. The host displays the transcript and enforces turn order,
+  message IDs, a shared message limit and a fixed deadline.
+- Added `mcp --chat-only` to expose only chat and version tools.
+
 ## [0.7.0] - 2026-12-16
 
 ### Added
