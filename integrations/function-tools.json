@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0",
-  "description": "Provider-neutral function tool definitions for AgentTerminal 0.6.x.",
+  "description": "Provider-neutral function tool definitions for AgentTerminal 0.7.x.",
   "tools": [
     {
       "name": "agent_terminal_open",
@@ -84,6 +84,10 @@
             "type": "string",
             "description": "One command string for session, powershell, cmd, or wsl mode."
           },
+          "stdin": {
+            "type": "string",
+            "description": "Optional text written to the child process stdin before it runs; this text is not echoed to the visible command transcript."
+          },
           "cwd": {
             "type": "string",
             "description": "Optional existing Windows working-directory path."
@@ -112,6 +116,26 @@
           }
         },
         "required": ["session", "action"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "agent_terminal_list",
+      "description": "List running AgentTerminal session names for the current Windows user. Use a returned name with agent_terminal_run to send a one-shot command and receive its output.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "agent_terminal_version",
+      "description": "Return the running AgentTerminal assembly version, matching the CLI and MCP serverInfo version.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
         "additionalProperties": false
       }
     },

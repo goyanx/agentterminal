@@ -93,7 +93,7 @@ internal static class McpServer
             {
                 name = "agentterminal",
                 title = "AgentTerminal",
-                version = typeof(McpServer).Assembly.GetName().Version?.ToString(3) ?? "0.0.0",
+                version = AgentTerminalApp.Version,
                 websiteUrl = "https://github.com/goyanx/agentterminal",
             },
             instructions = "Controls trusted local AgentTerminal sessions shared with a line-oriented human prompt. Commands execute as the current Windows user. Ping before use, use supervised background jobs for long-running work, and require user approval for consequential commands.",
@@ -116,6 +116,8 @@ internal static class McpServer
             "agent_terminal_open" => BuildOpenArguments(arguments),
             "agent_terminal_run" => BuildRunArguments(arguments),
             "agent_terminal_job" => BuildJobArguments(arguments),
+            "agent_terminal_list" => ["list"],
+            "agent_terminal_version" => ["version"],
             "agent_terminal_ping" => ["ping", "--name", RequiredString(arguments, "session")],
             "agent_terminal_stop" => ["stop", "--name", RequiredString(arguments, "session")],
             _ => throw new McpProtocolException(-32602, $"Unknown tool: {name}"),
@@ -199,6 +201,7 @@ internal static class McpServer
         var result = new List<string> { "run", "--name", RequiredString(arguments, "session") };
         AddOptional(result, arguments, "cwd", "--cwd");
         if (OptionalBoolean(arguments, "background")) result.Add("--background");
+        AddOptional(result, arguments, "stdin", "--stdin");
 
         switch (mode)
         {
@@ -307,6 +310,7 @@ internal static class McpServer
                     program = new { type = "string", description = "Executable for direct mode." },
                     arguments = new { type = "array", items = new { type = "string" }, description = "Argument list for direct mode." },
                     command = new { type = "string", description = "One command string for session, powershell, cmd, or wsl mode." },
+                    stdin = new { type = "string", description = "Optional text written to the child process stdin before it runs; this text is not echoed to the visible command transcript." },
                     cwd = new { type = "string", description = "Optional existing Windows working-directory path." },
                     background = new { type = "boolean", description = "Start a supervised background job and return immediately. Use for servers, monitors, downloads, and other long-running commands." },
                 },
@@ -332,6 +336,34 @@ internal static class McpServer
                 additionalProperties = false,
             },
             annotations = new { readOnlyHint = false, destructiveHint = true, idempotentHint = false, openWorldHint = false },
+        },
+        new
+        {
+            name = "agent_terminal_list",
+            title = "List AgentTerminal Sessions",
+            description = "List running AgentTerminal session names for the current Windows user. Use a returned name with agent_terminal_run to send a one-shot command and receive its output.",
+            inputSchema = new
+            {
+                type = "object",
+                properties = new Dictionary<string, object>(),
+                required = Array.Empty<string>(),
+                additionalProperties = false,
+            },
+            annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false },
+        },
+        new
+        {
+            name = "agent_terminal_version",
+            title = "Get AgentTerminal Version",
+            description = "Return the running AgentTerminal assembly version. This matches serverInfo.version from MCP initialize and the CLI version command.",
+            inputSchema = new
+            {
+                type = "object",
+                properties = new Dictionary<string, object>(),
+                required = Array.Empty<string>(),
+                additionalProperties = false,
+            },
+            annotations = new { readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false },
         },
         new
         {

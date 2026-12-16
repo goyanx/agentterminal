@@ -29,6 +29,7 @@ internal static class AgentTerminalApp
     private const string DefaultProfile = "powershell";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     internal static bool JsonOutput { get; private set; }
+    internal static string Version => typeof(AgentTerminalApp).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
     public static async Task<int> RunAsync(string[] args)
     {
@@ -43,7 +44,7 @@ internal static class AgentTerminalApp
         if (args.Length == 0 || args[0] is "-h" or "--help" or "help")
         {
             if (JsonOutput)
-                WriteJson(new { ok = true, command = "help", commands = new[] { "new-window", "new-tab", "split-pane", "run", "job", "ping", "stop", "mcp" } });
+                WriteJson(new { ok = true, command = "help", commands = new[] { "new-window", "new-tab", "split-pane", "run", "job", "list", "ping", "stop", "version", "mcp" } });
             else
                 PrintHelp();
             return 0;
@@ -59,6 +60,8 @@ internal static class AgentTerminalApp
             "mcp" => await McpServer.RunAsync(),
             "run" => await RunCommandAsync(args[1..]),
             "job" => await JobCommandAsync(args[1..]),
+            "list" => ListSessions(),
+            "version" => PrintVersion(),
             "ping" => await SimpleRequestAsync(args[1..], "ping"),
             "stop" => await SimpleRequestAsync(args[1..], "stop"),
             _ => throw new ArgumentException($"Unknown command '{args[0]}'. Run with --help."),
@@ -176,7 +179,7 @@ internal static class AgentTerminalApp
         ValidateProfileOptions(profile, condaEnv, distro);
         condaEnv = profile == "conda" ? condaEnv ?? "base" : null;
         Directory.SetCurrentDirectory(cwd);
-        Console.Title = $"Agent Terminal · {name} · {ProfileLabel(profile, condaEnv, distro)}";
+        Console.Title = $"AgentTerminal v{Version} · {name} · {ProfileLabel(profile, condaEnv, distro)}";
 
         WriteBanner(name, window, cwd, profile, condaEnv, distro);
         var jobState = new JobState();
@@ -452,10 +455,15 @@ internal static class AgentTerminalApp
         try
         {
             process.Start();
+            // Keep request text out of the visible command transcript; only the program and arguments are echoed.
+            if (request.Input is { } input)
+                await process.StandardInput.WriteAsync(input.AsMemory(), cancellationToken);
             process.StandardInput.Close();
         }
         catch (Exception ex)
         {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch (InvalidOperationException) { }
             process.Dispose();
             Console.ForegroundColor = ConsoleColor.Red;
             Console.Error.WriteLine(ex.Message);
@@ -675,8 +683,39 @@ internal static class AgentTerminalApp
     {
         var parsed = ParseRun(args);
         string name = ValidateName(parsed.Name ?? DefaultName);
-        var request = new Request("run", parsed.Command, parsed.Cwd, parsed.Mode, parsed.Background);
+        var request = new Request("run", parsed.Command, parsed.Cwd, parsed.Mode, parsed.Background, Input: parsed.Input);
         return await SendRequestAsync(name, request, echoOutput: !JsonOutput);
+    }
+
+    private static int ListSessions()
+    {
+        const string pipeDirectory = @"\\.\pipe\";
+        string prefix = $"GolemInc.AgentTerminal.{Environment.UserName}.";
+        string[] sessions = Directory.EnumerateFileSystemEntries(pipeDirectory)
+            .Select(Path.GetFileName)
+            .Where(name => name is not null && name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            .Select(name => name![prefix.Length..])
+            .Where(name => Regex.IsMatch(name, "^[A-Za-z0-9_.-]{1,40}$"))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        if (JsonOutput)
+            WriteJson(new { ok = true, action = "list", sessions });
+        else if (sessions.Length == 0)
+            Console.WriteLine("No AgentTerminal sessions are running for the current user.");
+        else
+            foreach (string session in sessions) Console.WriteLine(session);
+        return 0;
+    }
+
+    private static int PrintVersion()
+    {
+        if (JsonOutput)
+            WriteJson(new { ok = true, command = "version", version = Version });
+        else
+            Console.WriteLine($"AgentTerminal {Version}");
+        return 0;
     }
 
     private static async Task<int> JobCommandAsync(string[] args)
@@ -957,6 +996,7 @@ internal static class AgentTerminalApp
         string? cwd = null;
         string mode = "direct";
         bool background = false;
+        string? input = null;
         var command = new List<string>();
         for (int i = 0; i < args.Length; i++)
         {
@@ -968,6 +1008,12 @@ internal static class AgentTerminalApp
             if (args[i] == "--background")
             {
                 background = true;
+                continue;
+            }
+            if (args[i] == "--stdin")
+            {
+                if (++i >= args.Length) throw new ArgumentException("Missing text after --stdin.");
+                input = args[i];
                 continue;
             }
             if (args[i] == "--shell")
@@ -1012,15 +1058,17 @@ internal static class AgentTerminalApp
             throw new ArgumentException($"Unexpected argument '{args[i]}'. Put direct commands after --.");
         }
         if (command.Count == 0) throw new ArgumentException("No command supplied. Use: run [options] -- <program> [arguments]");
-        return new RunOptions(name, cwd, mode, background, command.ToArray());
+        return new RunOptions(name, cwd, mode, background, input, command.ToArray());
     }
 
     private static void WriteBanner(string name, string window, string cwd, string profile, string? condaEnv, string? distro)
     {
+        string heading = $"AgentTerminal v{Version} — visible, agent-controlled command execution";
+        string rule = new('─', heading.Length + 2);
         Console.ForegroundColor = ConsoleColor.Cyan;
-        Console.WriteLine("┌──────────────────────────────────────────────────────────────┐");
-        Console.WriteLine("│ AgentTerminal — visible, agent-controlled command execution │");
-        Console.WriteLine("└──────────────────────────────────────────────────────────────┘");
+        Console.WriteLine($"┌{rule}┐");
+        Console.WriteLine($"│ {heading} │");
+        Console.WriteLine($"└{rule}┘");
         Console.ResetColor();
         Console.WriteLine($"Session : {name}");
         Console.WriteLine($"Window  : {window}");
@@ -1041,12 +1089,14 @@ internal static class AgentTerminalApp
           agent-terminal split-pane [--window WINDOW] --name NAME [--cwd PATH] [--title TITLE] [--profile PROFILE]
                                       [--horizontal|--vertical] [--size 0.05-0.95]
                                       [--conda-env ENV] [--distro DISTRO]
-          agent-terminal run   [--name NAME] [--cwd PATH] -- PROGRAM [ARGUMENTS...]
+          agent-terminal run   [--name NAME] [--cwd PATH] [--stdin TEXT] -- PROGRAM [ARGUMENTS...]
           agent-terminal run   [--name NAME] [--cwd PATH] [--background] --command "SESSION-PROFILE COMMAND"
           agent-terminal run   [--name NAME] [--cwd PATH] --shell "POWERSHELL COMMAND"
           agent-terminal run   [--name NAME] [--cwd PATH] --cmd "CMD COMMAND"
           agent-terminal run   [--name NAME] [--cwd PATH] --wsl "LINUX COMMAND"
           agent-terminal job   status|logs|stop [--name NAME]
+          agent-terminal list
+          agent-terminal version
           agent-terminal ping  [--name NAME]
           agent-terminal stop  [--name NAME]
 
@@ -1090,12 +1140,12 @@ internal static class AgentTerminalApp
     }
 
     private sealed record Request(string Action, string[]? Command = null, string? Cwd = null, string? Mode = null,
-        bool Background = false, string? Source = null);
+        bool Background = false, string? Source = null, string? Input = null);
     private sealed record Response(string Type, string? Data = null, int? ExitCode = null, string? Message = null,
         string? Profile = null, string? CondaEnv = null, string? Distro = null, string? JobId = null,
         string? Status = null, int? JobExitCode = null, DateTimeOffset? StartedAt = null,
         DateTimeOffset? FinishedAt = null);
-    private sealed record RunOptions(string? Name, string? Cwd, string Mode, bool Background, string[] Command);
+    private sealed record RunOptions(string? Name, string? Cwd, string Mode, bool Background, string? Input, string[] Command);
     private sealed class JobState
     {
         public object Gate { get; } = new();
