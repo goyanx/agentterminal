@@ -130,6 +130,16 @@
       }
     },
     {
+      "name": "agent_terminal_version",
+      "description": "Return the running AgentTerminal assembly version, matching the CLI and MCP serverInfo version.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "agent_terminal_ping",
       "description": "Check whether a named AgentTerminal session is reachable.",
       "inputSchema": {

@@ -29,6 +29,7 @@ internal static class AgentTerminalApp
     private const string DefaultProfile = "powershell";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     internal static bool JsonOutput { get; private set; }
+    internal static string Version => typeof(AgentTerminalApp).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
     public static async Task<int> RunAsync(string[] args)
     {
@@ -43,7 +44,7 @@ internal static class AgentTerminalApp
         if (args.Length == 0 || args[0] is "-h" or "--help" or "help")
         {
             if (JsonOutput)
-                WriteJson(new { ok = true, command = "help", commands = new[] { "new-window", "new-tab", "split-pane", "run", "job", "list", "ping", "stop", "mcp" } });
+                WriteJson(new { ok = true, command = "help", commands = new[] { "new-window", "new-tab", "split-pane", "run", "job", "list", "ping", "stop", "version", "mcp" } });
             else
                 PrintHelp();
             return 0;
@@ -60,6 +61,7 @@ internal static class AgentTerminalApp
             "run" => await RunCommandAsync(args[1..]),
             "job" => await JobCommandAsync(args[1..]),
             "list" => ListSessions(),
+            "version" => PrintVersion(),
             "ping" => await SimpleRequestAsync(args[1..], "ping"),
             "stop" => await SimpleRequestAsync(args[1..], "stop"),
             _ => throw new ArgumentException($"Unknown command '{args[0]}'. Run with --help."),
@@ -177,7 +179,7 @@ internal static class AgentTerminalApp
         ValidateProfileOptions(profile, condaEnv, distro);
         condaEnv = profile == "conda" ? condaEnv ?? "base" : null;
         Directory.SetCurrentDirectory(cwd);
-        Console.Title = $"Agent Terminal · {name} · {ProfileLabel(profile, condaEnv, distro)}";
+        Console.Title = $"AgentTerminal v{Version} · {name} · {ProfileLabel(profile, condaEnv, distro)}";
 
         WriteBanner(name, window, cwd, profile, condaEnv, distro);
         var jobState = new JobState();
@@ -707,6 +709,15 @@ internal static class AgentTerminalApp
         return 0;
     }
 
+    private static int PrintVersion()
+    {
+        if (JsonOutput)
+            WriteJson(new { ok = true, command = "version", version = Version });
+        else
+            Console.WriteLine($"AgentTerminal {Version}");
+        return 0;
+    }
+
     private static async Task<int> JobCommandAsync(string[] args)
     {
         if (args.Length == 0 || args[0] is not ("status" or "logs" or "stop"))
@@ -1052,10 +1063,12 @@ internal static class AgentTerminalApp
 
     private static void WriteBanner(string name, string window, string cwd, string profile, string? condaEnv, string? distro)
     {
+        string heading = $"AgentTerminal v{Version} — visible, agent-controlled command execution";
+        string rule = new('─', heading.Length + 2);
         Console.ForegroundColor = ConsoleColor.Cyan;
-        Console.WriteLine("┌──────────────────────────────────────────────────────────────┐");
-        Console.WriteLine("│ AgentTerminal — visible, agent-controlled command execution │");
-        Console.WriteLine("└──────────────────────────────────────────────────────────────┘");
+        Console.WriteLine($"┌{rule}┐");
+        Console.WriteLine($"│ {heading} │");
+        Console.WriteLine($"└{rule}┘");
         Console.ResetColor();
         Console.WriteLine($"Session : {name}");
         Console.WriteLine($"Window  : {window}");
@@ -1083,6 +1096,7 @@ internal static class AgentTerminalApp
           agent-terminal run   [--name NAME] [--cwd PATH] --wsl "LINUX COMMAND"
           agent-terminal job   status|logs|stop [--name NAME]
           agent-terminal list
+          agent-terminal version
           agent-terminal ping  [--name NAME]
           agent-terminal stop  [--name NAME]
 

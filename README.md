@@ -28,6 +28,7 @@ instead of implementing another terminal emulator.
 - Live output mirrored to both the visible terminal and calling agent
 - One-shot stdin-to-stdout exchanges with line-oriented command-line programs
 - Discovery of running session names for the current user
+- Version reporting in the CLI, MCP tools, and visible session banner
 - Original command exit codes returned to the caller
 - Local named-pipe transport restricted to the current Windows user
 - Built-in MCP stdio server for agent-independent tool discovery
@@ -277,6 +278,7 @@ agent-terminal run [--name NAME] [--cwd PATH] --cmd "CMD COMMAND"
 agent-terminal run [--name NAME] [--cwd PATH] --wsl "LINUX COMMAND"
 agent-terminal job status|logs|stop [--name NAME]
 agent-terminal list
+agent-terminal version
 
 agent-terminal ping [--name NAME]
 agent-terminal stop [--name NAME]
@@ -301,6 +303,7 @@ window name defaults to the session name; tabs and panes default to window `main
 
 - `run` returns the executed command's exit code.
 - `list` prints currently reachable AgentTerminal session names for the current user.
+- `version` prints the assembly version used by MCP `serverInfo.version`.
 - `ping` returns zero when the session is reachable.
 - `stop` asks one named session to exit; it does not stop other tabs or panes.
 - Commands sent to one session execute serially, one at a time.
@@ -330,7 +333,7 @@ AgentTerminal.exe mcp
 ```
 
 It exposes `agent_terminal_open`, `agent_terminal_run`, `agent_terminal_job`,
-`agent_terminal_list`, `agent_terminal_ping`, and `agent_terminal_stop`. Clients without MCP support can use the provider-neutral
+`agent_terminal_list`, `agent_terminal_version`, `agent_terminal_ping`, and `agent_terminal_stop`. Clients without MCP support can use the provider-neutral
 [function-tool manifest](integrations/function-tools.json) together with structured CLI
 output:
 

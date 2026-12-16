@@ -1,6 +1,6 @@
 # Agent integrations
 
-AgentTerminal exposes the same six operations through three provider-neutral surfaces:
+AgentTerminal exposes the same seven operations through three provider-neutral surfaces:
 
 1. Human-readable command-line output for interactive use
 2. Structured JSON command-line output for subprocess adapters
@@ -33,6 +33,7 @@ The server supports protocol versions `2024-11-05`, `2025-03-26`, `2025-06-18`, 
 | `agent_terminal_run` | Run through the session profile or an explicit execution mode |
 | `agent_terminal_job` | Inspect or stop a supervised background job |
 | `agent_terminal_list` | Discover running session names for the current user |
+| `agent_terminal_version` | Return the running assembly version |
 | `agent_terminal_ping` | Check whether a session is reachable |
 | `agent_terminal_stop` | Stop one session |
 
@@ -118,6 +119,7 @@ Place `--json` before the ordinary command:
 ```powershell
 AgentTerminal.exe --json ping --name shell
 AgentTerminal.exe --json list
+AgentTerminal.exe --json version
 AgentTerminal.exe --json run --name shell -- dotnet --version
 AgentTerminal.exe --json run --name shell --stdin 'hello' -- some-cli --print
 AgentTerminal.exe --json run --name shell --shell 'git status --short'
@@ -190,6 +192,10 @@ that reads stdin can receive a prompt through `stdin` and return its reply throu
 stdout. Provider CLI availability, authentication, session semantics, and usage costs
 remain the provider's responsibility.
 
+The `version` CLI command and `agent_terminal_version` MCP tool report the same
+assembly version as `serverInfo.version` in the MCP initialize response. The visible
+terminal banner and title include this version too.
+
 ### `agent_terminal_job`
 
 - `action: status` returns the current job state and eventual command exit code.
@@ -205,7 +211,7 @@ structured `ping` calls so an agent can verify a destination before routing work
 
 Hermes Agent supports custom MCP stdio servers. Add an `agentterminal` entry to the
 Hermes `mcp_servers` configuration using the WSL example above, then reload or restart
-Hermes so it discovers the six tools. Hermes prefixes discovered names with the MCP
+Hermes so it discovers the seven tools. Hermes prefixes discovered names with the MCP
 server name; consult the Hermes tool list after loading.
 
 Keep command approval enabled. AgentTerminal deliberately delegates authorization to
